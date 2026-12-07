@@ -1,0 +1,49 @@
+name: Flutter web (truecite_flutter)
+
+on:
+  pull_request:
+    paths:
+      - "truecite_flutter/**"
+      - ".github/workflows/flutter-web.yml"
+  push:
+    branches: [feat/flutter-ui-rebuild]
+    paths:
+      - "truecite_flutter/**"
+      - ".github/workflows/flutter-web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: flutter-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: truecite_flutter
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Format check (informational)
+        run: dart format --output=none --set-exit-if-changed lib test || echo "::warning::dart format would change files"
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Unit tests
+        run: flutter test
+      - name: Build web (release)
+        run: flutter build web --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: truecite-flutter-web
+          path: truecite_flutter/build/web
+          retention-days: 14
