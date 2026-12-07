@@ -123,9 +123,5 @@ ThemeData buildTheme(Brightness brightness) {
       ),
       textStyle: textTheme.labelSmall?.copyWith(color: c.paper),
     ),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    }),
   );
 }

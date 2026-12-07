@@ -41,7 +41,7 @@ class _Hero extends StatelessWidget {
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Reveal(child: Eyebrow(Copy.heroEyebrow)),
+        const Reveal(child: Eyebrow(Copy.heroEyebrow)),
         const SizedBox(height: Space.lg),
         Reveal(
           delay: const Duration(milliseconds: 80),
@@ -487,7 +487,7 @@ class _Why extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 780),
         child: Column(children: [
-          Eyebrow(Copy.whyTitle),
+          const Eyebrow(Copy.whyTitle),
           const SizedBox(height: Space.xl),
           for (var i = 0; i < Copy.why.length; i++)
             Reveal(
