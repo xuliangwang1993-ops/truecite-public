@@ -1,0 +1,12 @@
+{
+  "name": "TrueCite",
+  "short_name": "TrueCite",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#ECE7DB",
+  "theme_color": "#14213D",
+  "description": "Citation verification for solicitors and counsel.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": []
+}
