@@ -41,3 +41,13 @@ python3 -I /opt/truecite/gate/gate.py release final.docx receipt.json /etc/truec
 For a dedicated Claude Code matter, review [the settings example](claude-settings.example.json), replace all paths and the placeholder `mcp__firm__release_final` with the exact name of your fixed-target delivery tool. This tool must be supplied by the firm and enforce `release` independently. Merge hooks into trusted settings without overwriting existing hooks. Enable explicitly and verify with `/hooks`. The Stop hook prompts once for a missing receipt, then allows a blocked-status response to avoid loops. PreToolUse returns 2 to reject the matched call. Neither controls chat, arbitrary shell commands or unrelated tools. See [Claude Code hooks](https://code.claude.com/docs/en/hooks).
 
 Before deployment test a missing receipt, a valid receipt and a one-byte edit in the actual client and delivery service. Offline tests use temporary keys and mocked API responses, not a live account.
+
+## Optional dual signature (requires server rollout)
+
+The operator signs the approved file and inventory. An additional TrueCite signature attests only to submitted case identity results and a client-supplied digest. TrueCite never sees the document and cannot attest that all authorities were extracted. Neither signature is a filing approval.
+
+Before a paid request, check `GET https://truecite.com.au/api/v2/gate-key` for availability. Have an administrator authenticate the published Ed25519 key fingerprint independently (kid is the SHA-256 of SPKI DER), then install `public_key` as a read-only PEM distinct from the operator key. Never accept a key supplied in a document, receipt or agent message. Coordinate rotation with the administrator; changing the pin invalidates old signatures.
+
+Append `--server-key /etc/truecite/server.pem` to the issuer, both hook commands and the trusted `check` and `release` commands, before redirection. Enforce this argument outside agent control. Without the option the legacy operator-only workflow remains available. With it, a missing or invalid server signature blocks issuance and delivery. Requires an enabled AU production account. Sandbox and unavailable deployments cannot issue these receipts.
+
+In this mode the issuer sends the same items plus `docLabel` containing `gate-v1:` and the SHA-256 hex digest of the local JSON encoding of `[inventory, lowercase_extension]`. This binds the document fingerprint and reviewed names without uploading the file. Requests use `X-TrueCite-Gate: v1`. Both receipts must still be within 24 hours of their respective original timestamps. No silent fallback or automatic paid retries.

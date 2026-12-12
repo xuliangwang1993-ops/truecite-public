@@ -78,3 +78,23 @@ class GateTests(unittest.TestCase):
         self.reply['results'][0]['existence_status'] = 'UNRESOLVED'
         with patch('builtins.print'):
             self.assertRaises(ValueError, self.issue)
+
+    def test_server_pin_rejects_operator_only(self):
+        self.assertRaises(KeyError, gate.checked_bytes, self.doc, self.receipt, self.public, self.public)
+
+    def test_server_receipt_binding(self):
+        import base64
+        import time
+        now = int(time.time())
+        self.reply['metadata']['docLabel'] = gate.binding(self.inv, '.txt')
+        raw = json.dumps(dict(policy='truecite-au/identity-receipt/v1', issued=now,
+                              expires=now+3600, run=self.reply)).encode()
+        self.reply['gate_receipt'] = dict(payload=base64.b64encode(raw).decode(),
+            signature=base64.b64encode(gate.signature(raw, self.private)).decode())
+        receipt = issuer.issue(self.doc, self.inv, self.private, 'offline', self.public)
+        self.receipt.write_bytes(gate.encode(receipt))
+        self.assertEqual(gate.checked_bytes(self.doc, self.receipt, self.public, self.public),
+                         self.doc.read_bytes())
+        self.blocked()  # no server pin configured
+        self.reply['results'][0]['message'] = 'edited'
+        self.assertRaises(ValueError, issuer.issue, self.doc, self.inv, self.private, 'offline', self.public)

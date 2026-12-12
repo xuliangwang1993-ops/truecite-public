@@ -11,13 +11,17 @@ import time
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gate import POLICY, TTL, encode, review, signature
+from gate import POLICY, TTL, encode, review, signature, binding, check_server
 
 
-def verify(items, request_id):
+def verify(items, request_id, label=None):
     conn = http.client.HTTPSConnection('truecite.com.au', timeout=45)
     try:
-        conn.request('POST', '/api/v2/verify', encode({'items': items}), {
+        body = {'items': items}
+        if label:
+            body['docLabel'] = label
+        conn.request('POST', '/api/v2/verify', encode(body), {
+            **({'X-TrueCite-Gate': 'v1'} if label else {}),
             'Content-Type': 'application/json', 'Idempotency-Key': request_id,
             'Authorization': 'Bearer ' + os.environ['TRUECITE_API_KEY']})
         response = conn.getresponse()
@@ -27,7 +31,7 @@ def verify(items, request_id):
         conn.close()
 
 
-def issue(document, inventory, private_key, request_id):
+def issue(document, inventory, private_key, request_id, server_key=None):
     current = review.scan(document)
     items = [{'item_id': x['item_id'], 'citation': x['citation']} for x in inventory['items']]
     review.require(current['sha256'] == inventory['sha256'] and not current['manual']
@@ -42,7 +46,8 @@ def issue(document, inventory, private_key, request_id):
     for hit in current['items']:
         review.require(expected.get(hit['item_id'], '').endswith(hit['citation']), 'Scan mismatch')
     now = int(time.time())
-    run = verify(items, request_id)
+    label = binding(inventory, document.suffix.lower()) if server_key else None
+    run = verify(items, request_id, label)
     review.require(run['metadata']['scope'] == 'citation_identity_only' and
                    run['metadata']['content_checks_performed'] is False, 'Wrong scope')
     from datetime import datetime
@@ -54,6 +59,8 @@ def issue(document, inventory, private_key, request_id):
         raise ValueError('Review required')
     payload = dict(policy=POLICY, issued=now, expires=now + TTL, inventory=inventory,
                    extension=document.suffix.lower(), runs=[run])
+    if server_key:
+        check_server(payload, server_key)
     return dict(payload=payload, signature=base64.b64encode(signature(payload, private_key)).decode())
 
 
@@ -64,13 +71,14 @@ def main():
     parser.add_argument('private_key', type=Path)
     parser.add_argument('--approved-inventory-sha256', required=True)
     parser.add_argument('--request-id', type=uuid.UUID, required=True)
+    parser.add_argument('--server-key', type=Path)
     args = parser.parse_args()
     try:
         raw = args.inventory.read_bytes()
         review.require(hashlib.sha256(raw).hexdigest() == args.approved_inventory_sha256,
                        'Not the approved inventory')
         print(encode(issue(args.document, json.loads(raw), args.private_key,
-                           str(args.request_id))).decode())
+                           str(args.request_id), args.server_key)).decode())
     except Exception:
         print('BLOCKED: no receipt issued. Inspect inventory, review results or service.',
               file=sys.stderr)

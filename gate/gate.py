@@ -23,7 +23,7 @@ def encode(obj):
 def signature(payload, key, sig=None):
     with tempfile.TemporaryDirectory() as tmp:
         msg = Path(tmp) / 'payload'
-        msg.write_bytes(encode(payload))
+        msg.write_bytes(payload if isinstance(payload, bytes) else encode(payload))
         args = ['openssl', 'pkeyutl', '-rawin', '-inkey', str(key), '-in', str(msg)]
         if sig is None:
             args.append('-sign')
@@ -35,7 +35,26 @@ def signature(payload, key, sig=None):
                               stdin=subprocess.DEVNULL).stdout
 
 
-def checked_bytes(document, receipt, public_key):
+def binding(inventory, extension):
+    return 'gate-v1:' + hashlib.sha256(encode([inventory, extension])).hexdigest()
+
+
+def check_server(payload, key):
+    run, = payload['runs']
+    plain = dict(run)
+    receipt = plain.pop('gate_receipt')
+    raw = base64.b64decode(receipt['payload'], validate=True)
+    review.require(isinstance(receipt['signature'], str), 'Missing server signature')
+    signature(raw, key, receipt['signature'])
+    signed = json.loads(raw)
+    review.require(signed['policy'] == 'truecite-au/identity-receipt/v1' and
+                   signed['issued'] <= time.time() < signed['expires'] <= signed['issued'] + TTL
+                   and encode(plain) == encode(signed['run']) and
+                   plain['metadata']['docLabel'] == binding(payload['inventory'], payload['extension']),
+                   'Invalid TrueCite receipt')
+
+
+def checked_bytes(document, receipt, public_key, server_key=None):
     envelope = review.load(receipt)
     payload = envelope['payload']
     review.require(isinstance(envelope['signature'], str), 'Missing signature')
@@ -43,6 +62,9 @@ def checked_bytes(document, receipt, public_key):
     now = int(time.time())
     review.require(payload['policy'] == POLICY and payload['issued'] <= now <
                    payload['expires'] <= payload['issued'] + TTL, 'Invalid policy or time')
+    if server_key or any('gate_receipt' in run for run in payload['runs']):
+        review.require(server_key, 'Pinned server key required')
+        check_server(payload, server_key)
     data = document.read_bytes()
     review.require(hashlib.sha256(data).hexdigest() == payload['inventory']['sha256'],
                    'Document changed')
@@ -59,9 +81,10 @@ def main():
     parser.add_argument('document', type=Path)
     parser.add_argument('receipt', type=Path)
     parser.add_argument('public_key', type=Path)
+    parser.add_argument('--server-key', type=Path)
     args = parser.parse_args()
     try:
-        data = checked_bytes(args.document, args.receipt, args.public_key)
+        data = checked_bytes(args.document, args.receipt, args.public_key, args.server_key)
     except Exception:
         if args.mode == 'stop':
             event = json.load(sys.stdin)
