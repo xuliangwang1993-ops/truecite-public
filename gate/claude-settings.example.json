@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [{"hooks": [{
+      "type": "command",
+      "command": "python3 -I /opt/truecite/gate/gate.py stop /srv/matter/final.docx /srv/matter/receipt.json /etc/truecite/public.pem",
+      "timeout": 30
+    }]}],
+    "PreToolUse": [{
+      "matcher": "^mcp__firm__release_final$",
+      "hooks": [{
+        "type": "command",
+        "command": "python3 -I /opt/truecite/gate/gate.py check /srv/matter/final.docx /srv/matter/receipt.json /etc/truecite/public.pem >/dev/null || exit 2",
+        "timeout": 30
+      }]
+    }]
+  }
+}
