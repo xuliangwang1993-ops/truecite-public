@@ -20,6 +20,8 @@ Ten certificates are free for a new firm. The browser flow and the partner API r
 
 The local scan is heuristic. Review names, missed authorities and disclosure permissions before any tool call. The service records submitted checks; [data handling](https://truecite.com.au/security.html). Identity checks do not validate legislation, quotations, propositions, good-law status or suitability for filing. Local reconciliation is not a signed certificate.
 
-Offline tests (no account required): `python3 -m unittest discover -s tests`.
+For a controlled delivery workflow, see the optional [TrueCite Gate pilot](gate/README.md): operator-signed receipts, a release CLI and a Claude Code hook template. Requires separate trusted deployment. This is not a TrueCite-issued certificate.
+
+Offline tests (OpenSSL 3, no account required): `python3 -m unittest discover -s tests`.
 
 TrueCite · Sydney · Ronglai Zhang trading as TrueCite (ABN 89 164 684 543)
